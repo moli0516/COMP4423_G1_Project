@@ -14,10 +14,10 @@ Contract (from B's earlier invariants):
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from math import isfinite
 from pathlib import Path
-
-import numpy as np
 
 from deskcheck.detection.object_detector import ObjectDetector
 from deskcheck.domain.bounding_box import BoundingBox
@@ -92,40 +92,21 @@ class YoloDetector(ObjectDetector):
         model = YOLO(str(self._config.checkpoint_path))
 
         model_names = getattr(model, "names", None)
-        if model_names is None:
-            raise RuntimeError(
-                "loaded model does not expose a 'names' attribute; "
-                "cannot perform canonical class mapping."
-            )
-
-        # Accept either Mapping or list/tuple class-name maps
-        from collections.abc import Mapping
         if isinstance(model_names, Mapping):
             names = dict(model_names)
         elif isinstance(model_names, (list, tuple)):
             names = dict(enumerate(model_names))
         else:
-            raise TypeError(
-                "Checkpoint 'names' must be a Mapping or list/tuple of class names"
-            )
-
-        # Validate structure: integer keys, string values
-        for k, v in names.items():
-            if type(k) is not int or not isinstance(v, str):
-                raise ValueError(
-                    "Checkpoint class map must map integer IDs to string names"
-                )
-
-        # Validate coverage: every required class must appear exactly once
-        labels = list(names.values())
+            raise TypeError("Checkpoint must provide an indexed class map")
+        if any(type(index) is not int or not isinstance(name, str) for index, name in names.items()):
+            raise ValueError("Checkpoint class map must associate integer IDs with names")
+        names = {index: name.strip().casefold() for index, name in names.items()}
+        model_labels = list(names.values())
         for required in self._config.class_names:
-            if labels.count(required) != 1:
-                raise ValueError(
-                    f"Checkpoint must map required class {required!r} exactly once; "
-                    f"found {labels.count(required)} occurrence(s)"
-                )
+            if model_labels.count(required) != 1:
+                raise ValueError(f"Checkpoint must map required class {required!r} exactly once")
 
-        # All validation passed — now it's safe to cache
+        # Publish to the cache only once the checkpoint and its map are both usable.
         self._model = model
         self._names = names
         return self._model, self._names
@@ -146,13 +127,8 @@ class YoloDetector(ObjectDetector):
 
         model, names = self._load_model()
 
-        # Run inference. Ultralytics returns boxes in the ORIGINAL input
-        # image coordinate system (it undoes its own letterbox internally).
-        # Ultralytics treats ndarray input as BGR (OpenCV convention). Our
-        # ImageFrame.array is canonical RGB. Explicitly reverse the channel
-        # axis before predict, with ascontiguousarray so downstream C++
-        # extensions get a contiguous buffer. Caller's array is not modified.
-        bgr = np.ascontiguousarray(image.array[:, :, ::-1])
+        # The backend takes contiguous BGR. Own the buffer even for a strided RGB view.
+        bgr = image.array[:, :, ::-1].copy(order="C")
 
         results = model.predict(
             source=bgr,
@@ -162,37 +138,25 @@ class YoloDetector(ObjectDetector):
             device=self._config.device,
             verbose=False,
         )
-
-        # Ultralytics contract (v8.x): predict() returns a list of Results
-        # — one per input image. For single-image source, list length must
-        # be exactly 1. A different type/length is a backend fault, not a
-        # valid empty result.
         if not isinstance(results, (list, tuple)):
             raise TypeError(
-                f"YOLO predict() returned {type(results).__name__}; "
-                f"expected list of Results (one per image)."
+                f"YOLO predict() returned {type(results).__name__}; expected list of Results."
             )
         if len(results) != 1:
             raise RuntimeError(
-                f"YOLO predict() returned {len(results)} Results for one image; "
-                f"expected exactly 1. Single-image inference contract violated."
+                f"YOLO predict() returned {len(results)} Results for one image; expected exactly 1."
             )
-
         result = results[0]
-        # Valid empty: Results has a real Boxes object with len()==0.
-        # Missing .boxes attribute or boxes=None indicates malformed output.
         if not hasattr(result, "boxes"):
-            raise RuntimeError(
-                "YOLO Results missing 'boxes' attribute — malformed backend output."
-            )
+            raise RuntimeError("YOLO Results missing 'boxes' attribute.")
         boxes = result.boxes
         if boxes is None:
-            raise RuntimeError(
-                "YOLO Results.boxes is None — malformed output "
-                "(valid empty results have Boxes with len()==0, not None)."
-            )
+            raise RuntimeError("YOLO Results.boxes is None; expected a detection Boxes object.")
+        shape = getattr(result, "orig_shape", None)
+        if shape is None or tuple(shape) != (image.height, image.width):
+            raise ValueError("Detector geometry disagrees with the oriented input")
         if len(boxes) == 0:
-            return []  # valid empty detection
+            return []
 
         detections: list[Detection] = []
         for idx, box in enumerate(boxes):
@@ -210,6 +174,9 @@ class YoloDetector(ObjectDetector):
 
             confidence = float(box.conf[0].item())
             x1, y1, x2, y2 = (float(v) for v in box.xyxy[0].tolist())
+
+            if not all(isfinite(v) for v in (x1, y1, x2, y2)):
+                raise ValueError("Detector returned a nonfinite box")
 
             # Clip to image bounds (ultralytics occasionally emits +/-1 px outside)
             x1 = max(0.0, min(x1, image.width))
