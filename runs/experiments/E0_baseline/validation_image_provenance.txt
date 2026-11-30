@@ -79,10 +79,12 @@ What ran:
           — NOT on a copy. The `cp -r yolo_export /tmp/val_copy` step was
           intended but was not actually executed before this run.
 
-  Bytes:  At recheck time, the val JPEGs were in the REPAIRED state from
-          the E0 training-time val scan. Example:
-            G01P1__after.jpg SHA256 = e9888acc4c5cae12c4189084c61ae3bbb07047b3a81d111c942f8fc66465d874
-          (source G01P1_after.jpg is e7ee14f3a54d6d7cfa85e752d7fd8d46395558eb06a8e2485f32caf018b798b0)
+  Bytes:  At recheck start, the val JPEGs were in the SOURCE state
+          (byte-identical to formal_photos/*.jpg). Example:
+            G01P1__after.jpg SHA256 = e7ee14f3a54d6d7cfa85e752d7fd8d46395558eb06a8e2485f32caf018b798b0
+          The recheck itself triggered the 8 repair messages below,
+          changing the files in place to the repaired state
+          (e9888acc4c5cae12c4189084c61ae3bbb07047b3a81d111c942f8fc66465d874).
 
   Output: Ultralytics emitted 8 messages:
             val: .../G01P1__after.jpg: corrupt JPEG restored and saved
