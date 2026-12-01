@@ -10,12 +10,12 @@
 
 ## 1a. 相對 main 的過時陳述（2026-12-01 核對）
 
-核對基準：`origin/main` = `2143e3ef52cc56126a1ca6c054e6280185eb25f0`。adapter 已在 main 上，下列陳述因此過時；本次只標記，不補任何執行結果。
+核對基準：`origin/main` = `2143e3ef52cc56126a1ca6c054e6280185eb25f0`。以下各點**只表示 adapter 程式碼已在 main**，不代表 adapter 已驗收或核准；source review 是否通過、checkpoint/hash 綁定是否成立、以及本文件所有 L1–L3 判定，都仍未完成、未記錄。本次只標記過時陳述，不補任何執行結果。
 
-* §2「Adapter source review 通過；相關必要改動已包含在 candidate」：adapter 已隨 PR #10 合併到 main，不再是待決 candidate。審查與整合記錄見 [REAL_MODEL_INTEGRATION](./REAL_MODEL_INTEGRATION.md)。
-* §3「Candidate adapter revision：`45f0e0a…`，待確認 ancestry／完整整合版本」：`45f0e0a292d906bfa97bb1b837ea3103f77ee060` 已確認是 `origin/main` 的祖先；main 之後另有 `f9d370b`（invalid class ID 拒絕、checkpoint 路徑解析）修正同一檔案。
-* §3「Integration base：TBC；不假設舊 main 已包含 adapter」：過時，main 已包含整合後的 adapter。
-* §5 路徑表中「Direct production adapter」一列：entry point 已可唯讀確認（`src/deskcheck/detection/yolo_detector.py` 的 `YoloDetector`，由 `ComparisonService.for_real` 建立，`app/streamlit_app.py`、`scripts/evaluate_real_pairs.py`、`scripts/predict_real_pair.py` 共用）。其餘欄位、其他路徑及所有 L1–L3 判定仍是 TBC，未因本節改動而填入。
+* §2「Adapter source review 通過；相關必要改動已包含在 candidate」：此 gate 尚未完成。程式碼在 main 上不等於 review 已通過；[REAL_MODEL_INTEGRATION](./REAL_MODEL_INTEGRATION.md) 記錄的是整合過程與已知修正，不是驗收結論。
+* §3「Candidate adapter revision：`45f0e0a…`，待確認 ancestry／完整整合版本」：`45f0e0a292d906bfa97bb1b837ea3103f77ee060` 只是歷史 revision，已確認是 `origin/main` 的祖先；同檔案之後還有 `f9d370b`（invalid class ID 拒絕、checkpoint 路徑解析）等改動。因此 **smoke 必須使用最終整合 SHA**（執行時 main 上包含最終整合 adapter 的 commit），**不得使用 `45f0e0a`**；`45f0e0a` 的結果不能當作 final integration 的 evidence。
+* §3「Integration base：TBC；不假設舊 main 已包含 adapter」：過時——main 已包含整合後的 adapter 程式碼（僅指程式碼位置，不含驗收狀態）。
+* §5 路徑表中「Direct production adapter」一列：entry point 可唯讀確認（`src/deskcheck/detection/yolo_detector.py` 的 `YoloDetector`，由 `ComparisonService.for_real` 建立，`app/streamlit_app.py`、`scripts/evaluate_real_pairs.py`、`scripts/predict_real_pair.py` 共用）。這只是位置確認，不代表該路徑已驗收或已達 SUPPORTED-REAL；其餘欄位、其他路徑及所有 L1–L3 判定仍是 TBC。
 * 仍然有效：checkpoint/hash 綁定、fixture 選擇、config 凍結、tolerance、evidence 與 pass criteria 均未執行、未驗證。
 
 ## 2. 執行 Gate
