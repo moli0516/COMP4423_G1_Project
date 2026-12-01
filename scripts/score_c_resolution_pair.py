@@ -42,7 +42,7 @@ def check_provenance(receipts, artifacts):
     """Bind both actual training receipts to their checkpoints and compare the physical inputs."""
     binds = {
         "best_sha": "checkpoint_sha256",
-        "data_yaml_sha": "training_manifest_sha256",
+        "data_yaml_sha": "dataset_yaml_sha256",
         "batch": "batch_size",
         "size": "image_size",
         "epochs_requested": "epochs_requested",
@@ -205,7 +205,7 @@ def evaluate(
     arms = [read_arm(run) for run in (control, candidate)]
     models = [arm[0] for arm in arms]
     check_recipes(*(m.ckpt["train_args"] for m in models), *(a[1]["batch_size"] for a in arms))
-    for key in ("torch_version", "ultralytics_version", "training_manifest_sha256", "split_seed"):
+    for key in ("torch_version", "ultralytics_version", "dataset_yaml_sha256", "split_seed"):
         if arms[0][1][key] != arms[1][1][key]:
             raise ValueError(f"Training provenance differs across arms: {key}")
 
