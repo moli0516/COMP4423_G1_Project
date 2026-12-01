@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import subprocess
@@ -164,6 +165,46 @@ def test_writes_manifest_the_runner_accepts(tmp_path: Path) -> None:
     for row in loaded["pairs"]:
         assert row["before_path"] == photos / f"{row['pair_id']}_before.png"
         assert row["after_path"] == photos / f"{row['pair_id']}_after.png"
+
+
+def test_records_source_hashes_of_pairs_and_splits(tmp_path: Path) -> None:
+    pairs, splits = _make_release(tmp_path, _rows())
+    output = tmp_path / "out" / "manifest.json"
+
+    payload = _build(pairs, splits, output)
+    publish_manifest(payload, output, verify=load_manifest)
+
+    assert payload["source_annotations_sha256"] == hashlib.sha256(pairs.read_bytes()).hexdigest()
+    assert payload["source_split_manifest_sha256"] == hashlib.sha256(
+        splits.read_bytes()
+    ).hexdigest()
+    loaded = load_manifest(output)
+    assert loaded["source_annotations_sha256"] == payload["source_annotations_sha256"]
+    assert loaded["source_split_manifest_sha256"] == payload["source_split_manifest_sha256"]
+
+
+def test_source_hashes_follow_the_input_bytes(tmp_path: Path) -> None:
+    pairs, splits = _make_release(tmp_path, _rows())
+    changed = _build(pairs, splits, tmp_path / "out" / "a.json")
+    splits.write_text(splits.read_text(encoding="utf-8").replace("42", "43"), encoding="utf-8")
+
+    after = _build(pairs, splits, tmp_path / "out" / "b.json")
+
+    assert after["source_annotations_sha256"] == changed["source_annotations_sha256"]
+    assert after["source_split_manifest_sha256"] != changed["source_split_manifest_sha256"]
+
+
+def test_runner_rejects_a_single_source_hash(tmp_path: Path) -> None:
+    pairs, splits = _make_release(tmp_path, _rows())
+    output = tmp_path / "out" / "manifest.json"
+    publish_manifest(_build(pairs, splits, output), output, verify=load_manifest)
+
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    payload.pop("source_split_manifest_sha256")
+    output.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="missing or unexpected fields"):
+        load_manifest(output)
 
 
 def test_only_selected_split_pairs_are_emitted(tmp_path: Path) -> None:
@@ -376,6 +417,20 @@ def test_cli_writes_val_and_test_manifests(tmp_path: Path) -> None:
         loaded = load_manifest(output)
         assert loaded["split"] == split
         assert [row["pair_id"] for row in loaded["pairs"]] == expected
+
+
+def test_cli_writes_source_hashes(tmp_path: Path) -> None:
+    pairs, splits = _three_split_release(tmp_path)
+    output = tmp_path / "out" / "manifest_val.json"
+
+    completed = _run_cli(pairs, splits, output)
+
+    assert completed.returncode == 0, completed.stderr
+    loaded = load_manifest(output)
+    assert loaded["source_annotations_sha256"] == hashlib.sha256(pairs.read_bytes()).hexdigest()
+    assert loaded["source_split_manifest_sha256"] == hashlib.sha256(
+        splits.read_bytes()
+    ).hexdigest()
 
 
 def test_cli_rejects_train_split(tmp_path: Path) -> None:
