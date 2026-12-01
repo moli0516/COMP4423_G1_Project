@@ -4,7 +4,14 @@ The batch CLI constructs the same real comparison service as the UI and single-p
 
 ## Inputs
 
-Pass three explicit paths from the repository root:
+Run this batch command from a Git checkout with the `git` executable available
+on `PATH`. The CLI records the source revision and working-tree status; it records
+dirty paths rather than requiring a clean checkout. A standalone extracted C
+source ZIP has no Git metadata and is not supported by this batch command.
+The archive's setup, UI and demo workflow is documented separately in
+[C source release and local setup](C_SOURCE_RELEASE.md).
+
+Pass three explicit paths from the checkout root:
 
 ```powershell
 .\.venv\Scripts\python.exe -B scripts/evaluate_real_pairs.py `
@@ -58,14 +65,53 @@ nonfinite JSON values all cause failure without a substitute result.
 
 ## Outputs and provenance
 
-On success B creates **exactly** these files:
+On success this C batch command creates **exactly five files**:
 
 - `predictions.json`: one record list per pair, from `ComparisonService`.
+- `ground_truth.json`: a snapshot of the reviewed event truth used for scoring.
+- `image_detections.json`: the before/after detection arrays retained by B's
+  per-class filter, grouped by pair. These are diagnostic evidence after B's
+  filtering, not detector-level metric inputs.
 - `metrics.json`: B's event-level and no-change metrics **only**;
-  Detector-level AP requires separate evaluation before B’s per-class filter.
-- `run_metadata.json`: pair inventory, explicit eligible controls, evaluation
-  protocol, and recorded `split`, `dataset_release`, config SHA-256,
-  checkpoint SHA-256, model origin, rules version, thresholds and manifest SHA-256.
+  detector-level AP requires separate evaluation before B's per-class filter.
+- `run_metadata.json`: run identity and timestamps, pair inventory and image
+  hashes, explicit eligible controls, evaluation protocol, metric roles, rerun
+  links and provenance.
+
+The five-file contract applies to C's `ComparisonService`, which supplies both
+detection arrays. Other `EvaluationRunner` integrations that supply only event
+records omit `image_detections.json`.
+
+The metadata's `provenance` object records `split`, `dataset_release`, config,
+checkpoint and manifest SHA-256, model origin, rules version, thresholds, source
+revision and dirty paths, Python/package versions and the command. Current
+manifest preparation also supplies `source_annotations_sha256` and
+`source_split_manifest_sha256` together. Older manifests without those fields
+remain accepted; their provenance records both values as `null`. The batch loader
+hashes each selected image, and the runner checks those hashes before and after
+each comparison.
+
+The primary event metric is `change_only_macro_f1`. Existing `macro_f1`,
+`per_status` and no-change `false_alarm_rate` fields remain available.
+`false_alarm_pair_rate` gives the same pair-based rate as `false_alarm_rate`;
+`false_positive_event_count` counts individual predicted change events on the
+eligible no-change pairs.
+
+### Failure records and reruns
+
+For failures caught inside `EvaluationRunner`, the CLI requests a
+`failure_record.json` in a new sibling directory named
+`<output-name>.failure-<generated-id>`. Use `--failure-output` to choose a different
+new directory. A failed run does not publish a success bundle; writing the failure
+record can itself fail, for example if its directory already exists or is not
+writable. To link a rerun to an earlier validated record, pass
+`--rerun-of path/to/failure_record.json` (repeatable) and a nonempty
+`--rerun-reason`.
+
+Failure recording covers the runner stage. Argument/rerun-link validation,
+manifest or config loading, service construction and Git provenance collection
+happen before that stage; failures there report a CLI error without creating a
+failure record. Diagnose the error and use fresh output paths for the next run.
 
 ## Prepare A's formal validation manifest
 
