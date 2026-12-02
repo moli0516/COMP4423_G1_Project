@@ -88,8 +88,8 @@ emitted, so other splits are never touched. Images are never opened or decoded;
 a selected pair's paths are only checked for existence:
 
 ```powershell
-.\.venv\Scripts\python.exe -B scripts/prepare_eval_manifest.py --pairs data/annotations/pairs.jsonl `
-    --splits data/manifests/splits.json --split val --dataset-release <release-name> `
+.\.venv\Scripts\python.exe -B scripts/prepare_eval_manifest.py --pairs data/formal_photos/pairs.jsonl `
+    --splits data/formal_photos/splits.json --split val --dataset-release <release-name> `
     --output artifacts/eval_manifest_val.json
 ```
 
@@ -117,14 +117,31 @@ The class order is bottle, cup, keyboard, mouse, book, scissors. B reports movem
 
 ## Git
 
-Status as of 2026-11-28 (after PR #14 merged):
+Status as of 2026-12-02 (after PR #24 merged):
 
+- [PR #1](https://github.com/moli0516/COMP4423_G1_Project/pull/1): B object matcher, merged.
+- [PR #2](https://github.com/moli0516/COMP4423_G1_Project/pull/2): change analyzer classifies object changes by normalized displacement, merged.
+- [PR #3](https://github.com/moli0516/COMP4423_G1_Project/pull/3): detection filter and change pipeline, merged.
+- [PR #4](https://github.com/moli0516/COMP4423_G1_Project/pull/4): event evaluator, merged.
+- [PR #5](https://github.com/moli0516/COMP4423_G1_Project/pull/5): no-change evaluator, merged.
+- [PR #6](https://github.com/moli0516/COMP4423_G1_Project/pull/6): injectable evaluation runner with JSON outputs, merged.
+- [PR #7](https://github.com/moli0516/COMP4423_G1_Project/pull/7): A2 reuse handoff, merged.
 - [PR #9](https://github.com/moli0516/COMP4423_G1_Project/pull/9) (Jerry-C): original Part C application, merged.
 - [PR #10](https://github.com/moli0516/COMP4423_G1_Project/pull/10): E0 detector/trainer integration across UI, CLI and batch, merged.
 - [PR #12](https://github.com/moli0516/COMP4423_G1_Project/pull/12): isolated detector mAP evaluator, merged.
 - [PR #13](https://github.com/moli0516/COMP4423_G1_Project/pull/13): split-specific evaluation manifests, merged.
 - [PR #14](https://github.com/moli0516/COMP4423_G1_Project/pull/14): read-only evaluation error analysis, merged.
-- [PR #8](https://github.com/moli0516/COMP4423_G1_Project/pull/8): A's work, still open; conflicts with main.
+- [PR #15](https://github.com/moli0516/COMP4423_G1_Project/pull/15): README branch and PR status refresh, merged.
+- [PR #16](https://github.com/moli0516/COMP4423_G1_Project/pull/16): checkpoint verification bound to model loading, merged.
+- [PR #17](https://github.com/moli0516/COMP4423_G1_Project/pull/17): read-only dataset split report and leakage check, merged.
+- [PR #18](https://github.com/moli0516/COMP4423_G1_Project/pull/18): COCO baseline compared against E0 on the val split, merged.
+- [PR #19](https://github.com/moli0516/COMP4423_G1_Project/pull/19): run provenance, failure records and manifest source hashes, merged.
+- [PR #20](https://github.com/moli0516/COMP4423_G1_Project/pull/20): pilot tau evidence and real-model smoke/parity checklist, merged.
+- [PR #21](https://github.com/moli0516/COMP4423_G1_Project/pull/21): final smoke gates clarified against existing evidence, merged.
+- [PR #22](https://github.com/moli0516/COMP4423_G1_Project/pull/22): batch guide and report evidence aligned with the provenance review, merged.
+- [PR #24](https://github.com/moli0516/COMP4423_G1_Project/pull/24): `--confirm-final-test` required for test manifests, merged.
+- [PR #8](https://github.com/moli0516/COMP4423_G1_Project/pull/8): A's work, still open; no longer conflicts with main as of 2026-12-02.
+- [PR #23](https://github.com/moli0516/COMP4423_G1_Project/pull/23): dataset YAML hash read from training artifacts, merged into PR #8's branch (`feat/a-catchup-contracts`) and not in main; it lands with #8.
 - [PR #11](https://github.com/moli0516/COMP4423_G1_Project/pull/11): E1 experimental draft, not for merge.
 
 For current status and newer PRs, see the [GitHub pull request list](https://github.com/moli0516/COMP4423_G1_Project/pulls).
