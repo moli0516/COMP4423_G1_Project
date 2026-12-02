@@ -2,7 +2,7 @@
 
 ## 1. 狀態及目的
 
-* 狀態：執行規格草稿；尚未執行真模型 smoke 或 parity。
+* 狀態：執行規格草稿；本清單尚未在團隊凍結的最終整合 candidate 上執行真模型 smoke 或 parity。既有歷史證據見 §1a。
 * 依據：owner 提供的專案狀態及需求；~~本文件未獨立檢查最新 repo~~（已於 2026-12-01 核對 main，見 §1a）。
 * 目的：分別確認真 checkpoint 可執行、各實際支援路徑的 detector 輸出一致、以及 downstream event 輸出一致。
 * 不屬本輪：訓練、threshold tuning、held-out evaluation、模型準確率驗收。
@@ -10,13 +10,14 @@
 
 ## 1a. 相對 main 的過時陳述（2026-12-01 核對）
 
-核對基準：`origin/main` = `2143e3ef52cc56126a1ca6c054e6280185eb25f0`。以下各點**只表示 adapter 程式碼已在 main**，不代表 adapter 已驗收或核准；source review 是否通過、checkpoint/hash 綁定是否成立、以及本文件所有 L1–L3 判定，都仍未完成、未記錄。本次只標記過時陳述，不補任何執行結果。
+核對基準：`origin/main` = `2143e3ef52cc56126a1ca6c054e6280185eb25f0`。這是本次觀察到的 main，**不是團隊已凍結的最終整合 candidate**。以下區分已合併的實作、已記錄的歷史證據，以及本清單仍待完成的最終 candidate 驗收；本次文件修正不新增任何執行結果。
 
-* §2「Adapter source review 通過；相關必要改動已包含在 candidate」：此 gate 尚未完成。程式碼在 main 上不等於 review 已通過；[REAL_MODEL_INTEGRATION](./REAL_MODEL_INTEGRATION.md) 記錄的是整合過程與已知修正，不是驗收結論。
-* §3「Candidate adapter revision：`45f0e0a…`，待確認 ancestry／完整整合版本」：`45f0e0a292d906bfa97bb1b837ea3103f77ee060` 只是歷史 revision，已確認是 `origin/main` 的祖先；同檔案之後還有 `f9d370b`（invalid class ID 拒絕、checkpoint 路徑解析）等改動。因此 **smoke 必須使用最終整合 SHA**（執行時 main 上包含最終整合 adapter 的 commit），**不得使用 `45f0e0a`**；`45f0e0a` 的結果不能當作 final integration 的 evidence。
-* §3「Integration base：TBC；不假設舊 main 已包含 adapter」：過時——main 已包含整合後的 adapter 程式碼（僅指程式碼位置，不含驗收狀態）。
-* §5 路徑表中「Direct production adapter」一列：entry point 可唯讀確認（`src/deskcheck/detection/yolo_detector.py` 的 `YoloDetector`，由 `ComparisonService.for_real` 建立，`app/streamlit_app.py`、`scripts/evaluate_real_pairs.py`、`scripts/predict_real_pair.py` 共用）。這只是位置確認，不代表該路徑已驗收或已達 SUPPORTED-REAL；其餘欄位、其他路徑及所有 L1–L3 判定仍是 TBC。
-* 仍然有效：checkpoint/hash 綁定、fixture 選擇、config 凍結、tolerance、evidence 與 pass criteria 均未執行、未驗證。
+* 已合併的 checkpoint/hash 綁定：[PR #16](https://github.com/moli0516/COMP4423_G1_Project/pull/16) 已加入 verified-snapshot 實作，先複製並驗證 checkpoint，再讓既有 adapter 從同一 snapshot 完成首次載入及 prediction。該 PR 記錄了 code head `51564cb` 的 deterministic regressions、Windows 完整 fixture suite，以及 GitHub synthetic merge `cd8c48c` 的 CI 證據。這些程式與 fixture 驗證已有紀錄；最終 candidate 的實際 checkpoint 身份確認及真模型執行仍須按本清單完成。
+* 已有的 C 真模型證據：[歷史 entry-point receipt](./evidence/c_e0_entrypoints_20261123.json) 綁定 application commit `461db74a13319ea4156e889db278adb50f54d45f`，記錄四組 validation pairs、23 筆跨 UI／CLI／batch 一致的 event records、43 筆 retained detections，以及 16 個 byte-identical browser／CLI exports。[REAL_MODEL_INTEGRATION](./REAL_MODEL_INTEGRATION.md) 說明當時的整合與驗證範圍。這些結果保留其原 source／fixture 範圍；retained detections 是 post-B-filter 輸出，不自動滿足本清單要求的所有路徑 raw-detector L2 parity，也不能填作新最終 candidate 的 L1–L3 結果。
+* §2「Adapter source review 通過；相關必要改動已包含在 candidate」：最終 candidate 的這項 gate 仍待記錄。執行前須確認凍結 SHA 包含適用的已審查改動（包括 PR #16），並核對既有證據對該 candidate 的適用範圍。
+* §3 的歷史 adapter revision `45f0e0a292d906bfa97bb1b837ea3103f77ee060` 已確認是上述 main 的祖先；之後還有 `f9d370b`（invalid class ID 拒絕、checkpoint 路徑解析）等改動。因此 **smoke 必須使用團隊事前凍結的完整最終整合 SHA**，**不得使用 `45f0e0a` 或執行時浮動的 main 代替**。§3 的 active candidate 欄位保留 TBC，觀察到的 main 另列。
+* §5 路徑表中「Direct production adapter」一列：entry point 可唯讀確認（`src/deskcheck/detection/yolo_detector.py` 的 `YoloDetector`）。目前 application 路徑由 `ComparisonService.for_real` 建立 verified-snapshot wrapper，再委派至該 adapter；`app/streamlit_app.py`、`scripts/evaluate_real_pairs.py`、`scripts/predict_real_pair.py` 共用這條路徑。這是既有程式位置與呼叫鏈的確認；本清單對最終 candidate 的路徑欄位及 L1–L3 判定仍待填寫及驗證。
+* 本輪仍待完成：凍結 candidate、核對本次實際 checkpoint／input bytes、選定 train fixture、凍結 effective config／tolerance／required routes，並保存本輪 raw evidence 與分層 verdict。已記錄的歷史證據不代替這些執行前條件或本輪結果。
 
 ## 2. 執行 Gate
 
@@ -49,9 +50,10 @@ E0 training/validation provenance 未釐清，不妨礙單純 code discovery。�
 | -------------------------- | ------------------------------------------------------------------------- |
 | Checkpoint                 | E0 best.pt；實際 absolute path：TBC                                       |
 | Expected SHA256            | `82ed9f8569b705e7074f44d81006515da3e02dde3284a211c4a73a5f9d96c438`        |
-| Candidate adapter revision | `45f0e0a292d906bfa97bb1b837ea3103f77ee060`，待確認 ancestry／完整整合版本 |
+| Candidate integration SHA  | TBC；由團隊事前凍結，包含最終 adapter 及 PR #16 等適用改動             |
 | Actual tested source SHA   | TBC                                                                       |
-| Integration base           | TBC；不假設舊 main 已包含 adapter                                         |
+| Integration base           | TBC；隨最終 candidate 記錄其 base／merge parents，不能以觀察到的 main 代替 |
+| Observed main (2026-12-01)  | `2143e3ef52cc56126a1ca6c054e6280185eb25f0`；僅供 code discovery，未宣告凍結 |
 | Dirty diff / merge parents | TBC；如非 clean commit 必須保存 patch、parents 及檔案身份                 |
 
 Hash 一致只識別 checkpoint bytes，不證明其 selected epoch 或資料歷史。缺 best.pt 不得改用 last.pt；hash 不符則停止。
@@ -98,6 +100,7 @@ Hash 一致只識別 checkpoint bytes，不證明其 selected epoch 或資料歷
 
 * 不新增一條臨時 production 路徑來聲稱現有介面已支援。
 * 路徑不支援屬 N/A 或 feature gap，依既定交付契約判斷；不是 parity PASS。
+* 現有 `scripts/evaluate_real_pairs.py` 的 `load_manifest` 只接受 `val`／`test`，CLI 亦無 `--split train`。§4 的 train smoke fixture 不得改標成 val／test；凍結 required routes／commands 前，須區分直接呼叫 `EvaluationRunner` 的 audit harness 與實際 batch CLI，將後者對該 fixture 的不支援／BLOCKED 狀態如實記錄。Harness 的結果不能宣稱 batch CLI 已通過。
 * 可使用獨立 audit harness 收集既有 API 的 raw outputs，但必須保存 harness，且不能繞過待驗介面的 preprocessing、config 或 downstream。
 * UI 如只顯示四捨五入結果，僅能驗 display／functional 行為；需取得 backing raw output 才能宣稱 numeric parity。
 * 若未有任何可比較的第二條真模型路徑，只能報 direct smoke，不能宣稱跨介面 parity。
