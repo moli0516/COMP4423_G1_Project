@@ -240,7 +240,6 @@ def test_predict_does_not_mutate_input_array(tmp_path: Path) -> None:
     assert np.array_equal(frame.array, original)
 
 
-# ===== HEAD (A's tests) =====
 
 
 def test_predict_passes_bgr_source_to_ultralytics(tmp_path: Path) -> None:
@@ -310,7 +309,6 @@ def test_load_model_does_not_cache_partial_on_validation_failure(tmp_path: Path)
     assert det._names is None, "names must remain None after validation failure"
 
 
-# ===== origin/main (B/C's tests) =====
 
 
 @pytest.mark.parametrize("wrong", [[], [_FakeResults([]), _FakeResults([])]])

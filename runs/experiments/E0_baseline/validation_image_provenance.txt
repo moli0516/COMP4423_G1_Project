@@ -84,7 +84,7 @@ What ran:
             G01P1__after.jpg SHA256 = e7ee14f3a54d6d7cfa85e752d7fd8d46395558eb06a8e2485f32caf018b798b0
           The recheck itself triggered the 8 repair messages below,
           changing the files in place to the repaired state
-          (e9888acc4c5cae12c4189084c61ae3bbb07047b3a81d111c942f8fc66465d874).
+          (e9888accc4e4ca12c4189084c61ae3bbb07047b3a81d111c942f8fc66465d874).
 
   Output: Ultralytics emitted 8 messages:
             val: .../G01P1__after.jpg: corrupt JPEG restored and saved

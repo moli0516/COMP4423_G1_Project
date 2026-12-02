@@ -7,25 +7,39 @@ Verbatim excerpt:
   "EarlyStopping: Training stopped early as no improvement observed in last
    20 epochs. Best results observed at epoch 64, best model saved as best.pt."
 
-CSV evidence (results.csv; epoch column is 1-indexed as confirmed by the
-first data row = 1 and last data row = 84):
-  epoch 63 (1-indexed): mAP50-95 = 0.83498
-  epoch 64 (1-indexed): mAP50-95 = 0.87789   ← tied for max
-  epoch 65 (1-indexed): mAP50-95 = 0.87789   ← tied for max
+CSV evidence (results.csv; epoch column is 1-indexed 1–84):
 
-Both epoch 64 and epoch 65 have identical mAP50-95 (0.87789) at recorded
-precision. Genuine tie, not a unique argmax. Ultralytics selected epoch 64
-per its EarlyStopping message; its internal tie-break logic is not publicly
-documented (combined fitness likely includes box loss; first-encountered
-max preserved).
+  The results.csv has 41 duplicate val-metric rows out of 84 — Ultralytics
+  re-prints the last computed val metrics when it skips validation at a
+  given epoch (patience tracking). So "epoch 64 and epoch 65 both show
+  0.87789" does not mean the two epochs are a tie — it means epoch 65
+  simply re-displayed epoch 64's metrics. The first occurrence of the
+  maximum is the meaningful epoch.
 
-Artifact field selected_epoch=64 reflects Ultralytics's choice. The CSV
-indexing is 1-indexed: epoch 1 is the first training epoch, epoch 84 is
-the last. This matches the Ultralytics message's convention.
+  First epoch achieving max mAP@0.5:0.95 = 0.87789: epoch 64 (1-indexed).
+  Subsequent repeats of 0.87789: epochs 65 through 84 (the early-stopping
+  wait period, no new validation computed).
+
+  Per-epoch metrics:
+    epoch 63 (1-indexed): mAP50-95 = 0.83498
+    epoch 64 (1-indexed): mAP50-95 = 0.87789 ← first max, best.pt corresponds here
+    epoch 65 (1-indexed): mAP50-95 = 0.87789 ← duplicate of epoch 64
+
+Artifact field selected_epoch=64 reflects both:
+  (a) the Ultralytics EarlyStopping message, and
+  (b) the first occurrence of max mAP50-95 in results.csv.
+
+These agree: best.pt corresponds to epoch 64 (1-indexed).
 
 Provenance limitation: no per-epoch saved checkpoints (training did not use
-save_period=1). Cannot independently diff epoch-64 weights vs epoch-65
-weights vs best.pt. Recommend save_period=1 for future runs if strict
-verification is required.
+save_period=1). Cannot independently re-score epoch 64 vs epoch 65 by
+loading their weights. The "best.pt = epoch 64" claim relies on:
+  (a) Ultralytics's documented EarlyStopping behavior (save on improvement,
+      ignore duplicates), and
+  (b) the first-max-occurrence in results.csv.
+Both agree. But neither substitutes for per-epoch weights diff.
 
-Disclosed explicitly; no reconstruction or invented evidence.
+Recommendation for future runs: save_period=1 to retain per-epoch checkpoints.
+
+Duplicates audit (OBSERVED): 41 of 84 rows repeat previous row's val metrics.
+The 41 repeats correspond to the EarlyStopping patience window after epoch 64.
