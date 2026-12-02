@@ -12,6 +12,10 @@ Split membership comes from --splits; only that split's pairs are validated and
 emitted, and other splits are never touched. Images are never decoded, and
 --dataset-release must match the release recorded in splits.json.
 
+The emitted manifest records SHA-256 of the --pairs and --splits files as
+source_annotations_sha256 and source_split_manifest_sha256, so the evaluation
+run is bound to the exact released inputs.
+
 Exit codes:
     0  manifest written
     1  runtime error

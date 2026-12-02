@@ -8,12 +8,16 @@ the validation path already does (`load_manifest` resolves them strictly).
 Image paths are written relative to the manifest file, never absolute, so the
 manifest stays portable and byte-reproducible.
 
+The payload records SHA-256 of the pairs file and of the split manifest, always
+as a pair, so a run can be bound to the exact released inputs it was built from.
+
 The payload is exactly what `scripts/evaluate_real_pairs.py:load_manifest`
 accepts and is verified through that same function before publication.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import tempfile
@@ -100,6 +104,8 @@ def build_eval_manifest(
         "schema_version": MANIFEST_SCHEMA_VERSION,
         "dataset_release": release,
         "split": split,
+        "source_annotations_sha256": _sha256_file(source),
+        "source_split_manifest_sha256": _sha256_file(splits_source),
         "pairs": [
             {
                 "pair_id": pair.pair_id,
@@ -194,6 +200,14 @@ def _convert_named_pair(pair: AnnotatedPair) -> list[dict]:
                 f"after={event['after_box'] is not None})"
             )
     return events
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def _relative_image_path(pair_id: str, side: str, image_path: str, output_dir: Path) -> str:

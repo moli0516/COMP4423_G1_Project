@@ -28,6 +28,10 @@ all-empty scenes give 0, not 1. Report per-status support and zero-division poli
 No detector AP, binary change F1 or confidence tuning is implemented here.
 Rules/thresholds must be approved before final evaluation and disclosed in reports.
 
+Metric roles (owner decision 2026-11-26): the primary downstream metric is
+change-only macro F1. Fixed-four-status macro F1 and the no-change results are
+secondary.
+
 ## Ground truth and integration
 A's annotation loader or C/B integration adapter materializes image references into
 before_box/after_box; do not pass raw annotation object IDs expecting automatic joins.
