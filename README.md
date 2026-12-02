@@ -143,7 +143,6 @@ Status as of 2026-12-02 (after PR #24 merged):
 - [PR #8](https://github.com/moli0516/COMP4423_G1_Project/pull/8): A's work, still open; no longer conflicts with main as of 2026-12-02.
 - [PR #23](https://github.com/moli0516/COMP4423_G1_Project/pull/23): dataset YAML hash read from training artifacts, merged into PR #8's branch (`feat/a-catchup-contracts`) and not in main; it lands with #8.
 - [PR #11](https://github.com/moli0516/COMP4423_G1_Project/pull/11): E1 experimental draft, not for merge.
-- [PR #25](https://github.com/moli0516/COMP4423_G1_Project/pull/25): README data paths and current PR status, open.
 
 For current status and newer PRs, see the [GitHub pull request list](https://github.com/moli0516/COMP4423_G1_Project/pulls).
 
