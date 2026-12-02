@@ -266,3 +266,31 @@ KNOWN LIMITATIONS
   was not preserved. See RECONSTRUCTED sections above.
 - Originals of artifact.json and resolved_config.json before the post-hoc
   edits are not preserved. See change log section above.
+
+GOOGLE DRIVE FOLDER-DOWNLOAD WRAPPER — KNOWN LIMITATION
+========================================================
+When downloading the release zips by clicking "Download" on the shared
+*folder* (not the individual file), Google Drive wraps the response in
+an outer zip named like:
+  E0-checkpoint_release-20261202T002241Z-1-001.zip
+  formal_dataset_v1-20261202T002245Z-1-001.zip
+The wrapper contains a folder holding the original zip; the outer SHA
+differs from the delivered file's SHA even though inner contents are
+unchanged.
+
+To download the raw file without the wrapper, use the file's direct
+Drive ID via gdown:
+  gdown 1A-SgRWCkNG-AFYWiP_tU5LzOEzHNFtAA -O E0_checkpoint_release.zip
+  gdown 1vxiDjaHUIbznzuLyurZ8Jo7UAvXbqAoR -O formal_dataset_v1.zip
+
+Verified download:
+  - formal_dataset_v1.zip  = 077c466d6472929ec9b38d041658d1e3a4efb540dbaf45e90b3618114b9d66d6
+  - E0_checkpoint_release.zip = a4dfe950046a1ed25becfb9b2bf4044a3d32e07f038c90b4ab5a3243dc000344
+
+The INNER file hashes are authoritative (see sha256_manifest.txt inside
+each zip).
+
+INNER FILE HASHES (authoritative):
+  - best.pt: 82ed9f8569b705e7074f44d81006515da3e02dde3284a211c4a73a5f9d96c438
+  - artifact.json: 7a951701cf3972aa0d8bb8a879456186ce8a77a6855ddea0ee23fbd89a9582e9
+  - G01P1__after.jpg (dataset): e7ee14f3a54d6d7cfa85e752d7fd8d46395558eb06a8e2485f32caf018b798b0
