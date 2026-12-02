@@ -4,6 +4,21 @@ C validated the released E0 model in all three application entry points and repr
 
 C also prepares the formal training data for A's trainer and runs the matched resolution comparison. [Experiment methods and results](C_E2_RESOLUTION_PROTOCOL.md)
 
+## Maintenance and split-interface review
+
+| C work | Inspectable evidence | Evidence boundary |
+|---|---|---|
+| README status and packaging guidance | [Merged PR15](https://github.com/moli0516/COMP4423_G1_Project/pull/15) | Documentation only; dated PR status and the existing packaging branch guard, with no runtime change |
+| Bind checkpoint verification to model loading | [Merged PR16](https://github.com/moli0516/COMP4423_G1_Project/pull/16) · [snapshot implementation](https://github.com/moli0516/COMP4423_G1_Project/blob/51564cb06dd2819496fbc674158c1bccd0a37966/src/deskcheck/application/comparison_service.py) · [stub regressions](https://github.com/moli0516/COMP4423_G1_Project/blob/51564cb06dd2819496fbc674158c1bccd0a37966/tests/c_real/test_yolo_real_pipeline.py) | Shared real UI/single-pair/batch service; separate detector-AP and training loaders are outside this fix |
+| Fresh C interface review of B's split provenance change | [PR19](https://github.com/moli0516/COMP4423_G1_Project/pull/19) · [exact source reviewed](https://github.com/moli0516/COMP4423_G1_Project/tree/5fbacc5ff03856f4a8dac213cb7c687e7fcab86e) · [updated batch contract](REAL_BATCH_EVALUATION.md#outputs-and-provenance) | Five C batch files, retained metric keys, Git prerequisite and runner-stage failure-record boundary |
+
+On 1 December 2026, C's fresh agent-assisted Windows check of PR19 head
+`5fbacc5ff03856f4a8dac213cb7c687e7fcab86e` ran ten selected fixture/stub test files:
+**186 passed in 64.93 seconds**; Ruff also passed. These are software regression
+checks, not scientific results or held-out evaluation. They do not establish
+released-model UI/CLI/batch acceptance on a frozen integration candidate or
+affected-owner approval.
+
 ## Earlier synthetic and stub-based milestones
 
 This is an index of code and verification, not an individually authored academic
