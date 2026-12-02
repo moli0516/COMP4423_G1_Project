@@ -1,4 +1,4 @@
-"""CLI: compare a COCO-pretrained baseline against E0 on the val split.
+"""CLI: compare a COCO-pretrained baseline against E0 on val or a confirmed test split.
 
 Both models run through the same existing pipeline and settings: the shared
 detector adapter, `DetectionFilter`, `ObjectMatcher`, `ChangeAnalyzer`,
@@ -7,9 +7,13 @@ needs an extra step, because its class indices differ from the project classes:
 `BaselineClassDetector` applies the mapping derived from the checkpoint's own
 `names` dict before filtering and matching.
 
-VAL ONLY, AND NOT HELD-OUT: E0's checkpoint and decision threshold were chosen
-on this same val split, so the comparison is biased toward E0. Never describe
-these numbers as held-out or as an unbiased model comparison.
+VAL IS THE DEFAULT AND NOT HELD-OUT: E0's checkpoint and decision threshold were
+chosen on this same val split, so a val comparison is biased toward E0. Never
+describe those numbers as held-out or as an unbiased model comparison.
+
+A test manifest is accepted only with --confirm-final-test, which prints the same
+held-out warning as evaluate_detector_map.py. This tool does not verify whether
+test data influenced configuration.
 
 Both weight files are verified against the expected SHA-256 before anything is
 loaded, the output directory must not exist, and a failed run leaves nothing
@@ -24,7 +28,8 @@ Usage:
         --config configs/app.json \
         --manifest runs/val_manifest.json \
         --output-dir runs/baseline_vs_e0 \
-        --event-iou-threshold 0.5
+        --event-iou-threshold 0.5 \
+        [--confirm-final-test]
 
 Exit codes:
     0  comparison written
@@ -47,6 +52,7 @@ from math import isfinite
 from pathlib import Path
 from typing import Any
 
+from evaluate_detector_map import TEST_WARNING
 from evaluate_real_pairs import load_manifest
 
 from deskcheck.application.comparison_service import ComparisonService
@@ -60,6 +66,7 @@ from deskcheck.evaluation.baseline_mapping import (
 from deskcheck.evaluation.evaluation_runner import EvaluationRunner
 
 VAL_SPLIT = "val"
+TEST_SPLIT = "test"
 STATUSES = ("added", "removed", "moved", "unchanged")
 MAPPING_CSV_FIELDS = (
     "status", "project_id", "project_name", "baseline_index", "baseline_name",
@@ -67,6 +74,10 @@ MAPPING_CSV_FIELDS = (
 SELECTION_BIAS = (
     "E0's checkpoint and decision threshold were selected on this val split, so "
     "this comparison is biased toward E0 and is NOT held-out."
+)
+TEST_CONFIRMATION_NOTE = (
+    "Confirmed final test run (--confirm-final-test); this tool does not verify "
+    "whether test data influenced configuration."
 )
 
 
@@ -130,6 +141,41 @@ def build_comparison_service(
     )
 
 
+def _read_manifest_split(source: Path) -> str | None:
+    """Read only the declared split; image paths are never resolved or opened."""
+    try:
+        data = json.loads(source.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    split = data.get("split")
+    return split if isinstance(split, str) else None
+
+
+def _require_allowed_split(
+    split: str, *, confirm_final_test: bool, warn: bool
+) -> None:
+    if split == TEST_SPLIT:
+        if warn:
+            print(TEST_WARNING, file=sys.stderr)
+        if not confirm_final_test:
+            raise ValueError(
+                "refusing non-val manifest: split=test is the held-out final "
+                "evaluation and requires --confirm-final-test"
+            )
+    elif split != VAL_SPLIT:
+        raise ValueError(
+            f"refusing non-val manifest: split is {split!r}, only {VAL_SPLIT!r} is allowed"
+        )
+    elif confirm_final_test:
+        raise ValueError("--confirm-final-test is only valid with a test manifest")
+
+
+def _selection_note(split: str) -> str:
+    return SELECTION_BIAS if split == VAL_SPLIT else TEST_CONFIRMATION_NOTE
+
+
 def run_comparison(
     *,
     baseline_weights: str | Path,
@@ -141,28 +187,46 @@ def run_comparison(
     output_dir: str | Path,
     event_iou_threshold: float,
     manifest_loader: Callable[[Path], dict] = load_manifest,
+    confirm_final_test: bool = False,
+    split_reader: Callable[[Path], str | None] = _read_manifest_split,
     settings_loader: Callable[[Path], object] = RealSettings.load,
     read_backend: Callable[[Path], BackendInfo] = read_backend_info,
     build_service: Callable[..., ComparisonService] = build_comparison_service,
 ) -> dict:
-    """Run both models on one val manifest and write one output directory.
+    """Run both models on one manifest and write one output directory.
 
-    Refuses a non-val manifest, hash mismatches, an existing output directory and
-    unreadable inputs; publishes only after both runs and every artifact succeed.
+    Refuses a test manifest without --confirm-final-test, an unknown split, hash
+    mismatches, an existing output directory and unreadable inputs. The split
+    preflight reads only the manifest JSON, before any image path is resolved or
+    any weight is hashed. Publishes only after both runs and every artifact
+    succeed.
     """
     threshold = _require_iou_threshold(event_iou_threshold)
     target = Path(output_dir)
     if target.exists() or target.is_symlink():
         raise FileExistsError(f"Refusing to overwrite existing output directory: {target}")
 
-    manifest = manifest_loader(Path(manifest_path))
+    manifest_source = Path(manifest_path)
+    declared_split = split_reader(manifest_source)
+    if declared_split is not None:
+        _require_allowed_split(
+            declared_split, confirm_final_test=confirm_final_test, warn=True
+        )
+
+    manifest = manifest_loader(manifest_source)
     if not isinstance(manifest, Mapping):
         raise TypeError("manifest loader must return a mapping")
     split = manifest["split"]
-    if split != VAL_SPLIT:
+    if declared_split is not None and split != declared_split:
         raise ValueError(
-            f"refusing non-val manifest: split is {split!r}, only {VAL_SPLIT!r} is allowed"
+            "manifest split changed between preflight and load: "
+            f"{declared_split!r} vs {split!r}"
         )
+    _require_allowed_split(
+        split,
+        confirm_final_test=confirm_final_test,
+        warn=declared_split != TEST_SPLIT,
+    )
 
     baseline_path = Path(baseline_weights).resolve()
     e0_path = Path(e0_weights).resolve()
@@ -211,6 +275,7 @@ def run_comparison(
                     info=baseline_info if role == "baseline" else e0_info,
                     manifest=manifest,
                     threshold=threshold,
+                    confirm_final_test=confirm_final_test,
                 ),
             )
             metrics[role] = result["metrics"]
@@ -226,6 +291,7 @@ def run_comparison(
             settings=settings,
             manifest=manifest,
             threshold=threshold,
+            confirm_final_test=confirm_final_test,
             metrics=metrics,
         )
         (staging / "baseline_class_mapping.json").write_text(
@@ -251,6 +317,8 @@ def run_comparison(
         "pair_count": len(manifest["ground_truth"]),
         "macro_f1": {role: metrics[role]["events"]["macro_f1"] for role in metrics},
         "output_dir": str(target),
+        "confirmed_final_test": confirm_final_test,
+        "selection_bias": _selection_note(split),
     }
 
 
@@ -284,6 +352,7 @@ def _run_metadata(
     info: BackendInfo,
     manifest: Mapping,
     threshold: float,
+    confirm_final_test: bool,
 ) -> dict:
     return {
         "comparison": "coco_pretrained_baseline_vs_e0",
@@ -301,7 +370,8 @@ def _run_metadata(
         "manifest_sha256": manifest["manifest_sha256"],
         "event_iou_threshold": threshold,
         "ultralytics_version": info.version,
-        "selection_bias": SELECTION_BIAS,
+        "confirmed_final_test": confirm_final_test,
+        "selection_bias": _selection_note(manifest["split"]),
     }
 
 
@@ -334,6 +404,7 @@ def _comparison_payload(
     settings: object,
     manifest: Mapping,
     threshold: float,
+    confirm_final_test: bool,
     metrics: Mapping[str, dict],
 ) -> dict:
     return {
@@ -343,7 +414,8 @@ def _comparison_payload(
         "dataset_release": manifest["dataset_release"],
         "manifest_sha256": manifest["manifest_sha256"],
         "event_iou_threshold": threshold,
-        "selection_bias": SELECTION_BIAS,
+        "confirmed_final_test": confirm_final_test,
+        "selection_bias": _selection_note(manifest["split"]),
         "config": {
             "config_sha256": settings.config_sha256,
             "rules_version": settings.rules_version,
@@ -459,7 +531,10 @@ def _iou_threshold(text: str) -> float:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Compare a COCO-pretrained baseline against E0 on val (not held-out).",
+        description=(
+            "Compare a COCO-pretrained baseline against E0 on val (default) "
+            "or a confirmed test split."
+        ),
     )
     parser.add_argument("--baseline-weights", type=Path, required=True)
     parser.add_argument("--baseline-sha256", required=True)
@@ -469,6 +544,11 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--event-iou-threshold", type=_iou_threshold, required=True)
+    parser.add_argument(
+        "--confirm-final-test",
+        action="store_true",
+        help="Required to compare on the held-out test split",
+    )
     return parser
 
 
@@ -484,6 +564,7 @@ def main(argv: list[str] | None = None) -> int:
             manifest_path=args.manifest,
             output_dir=args.output_dir,
             event_iou_threshold=args.event_iou_threshold,
+            confirm_final_test=args.confirm_final_test,
         )
     except FileExistsError as exc:
         print(f"refusing: {exc}", file=sys.stderr)
@@ -500,14 +581,15 @@ def main(argv: list[str] | None = None) -> int:
         f"split={result['split']} release={result['dataset_release']} "
         f"pairs={result['pair_count']} "
         f"baseline_macro_f1={result['macro_f1']['baseline']:.6f} "
-        f"e0_macro_f1={result['macro_f1']['e0']:.6f} output={output}"
+        f"e0_macro_f1={result['macro_f1']['e0']:.6f} "
+        f"confirmed_final_test={result['confirmed_final_test']} output={output}"
     )
     print()
     print((output / "baseline_class_mapping.csv").read_text(encoding="utf-8"), end="")
     print()
     print((output / "comparison.csv").read_text(encoding="utf-8"), end="")
     print()
-    print(f"NOTE: {SELECTION_BIAS}")
+    print(f"NOTE: {result['selection_bias']}")
     return 0
 
 

@@ -117,7 +117,10 @@ def _run(
     e0_records: dict | None = None,
     e0_explodes: bool = False,
     event_iou_threshold: float = 0.5,
+    confirm_final_test: bool = False,
     read_backend=None,
+    manifest_loader=None,
+    split_reader=None,
     out_name: str = "out",
 ) -> tuple[dict, dict]:
     settings = _settings(tmp_path)
@@ -135,6 +138,9 @@ def _run(
             else (e0_records or _records(removed_correct=True))
         )
 
+    manifest_data = manifest or _manifest()
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest_data), encoding="utf-8")
     names = _names(positions or DEFAULT_POSITIONS)
     result = compare.run_comparison(
         baseline_weights=baseline,
@@ -142,10 +148,12 @@ def _run(
         e0_weights=settings.checkpoint_path,
         e0_sha256=e0_sha or settings.checkpoint_sha256,
         config_path=tmp_path / "app.json",
-        manifest_path=tmp_path / "manifest.json",
+        manifest_path=manifest_path,
         output_dir=tmp_path / out_name,
         event_iou_threshold=event_iou_threshold,
-        manifest_loader=lambda _path: manifest or _manifest(),
+        confirm_final_test=confirm_final_test,
+        manifest_loader=manifest_loader or (lambda _path: manifest_data),
+        split_reader=split_reader or compare._read_manifest_split,
         settings_loader=lambda _path: settings,
         read_backend=read_backend or (
             lambda _path: compare.BackendInfo(names=names, version="9.9.9")
@@ -194,6 +202,7 @@ def test_comparison_records_required_metadata_and_both_models(tmp_path: Path) ->
     assert payload["dataset_release"] == "v1"
     assert payload["manifest_sha256"] == "m" * 64
     assert payload["event_iou_threshold"] == 0.5
+    assert payload["confirmed_final_test"] is False
     assert payload["config"]["confidence_threshold"] == 0.2
     assert payload["config"]["nms_iou_threshold"] == 0.35
     assert payload["config"]["movement_threshold"] == 0.02152951369355096
@@ -265,6 +274,115 @@ def test_refuses_non_val_manifest_before_touching_weights(tmp_path: Path) -> Non
 
     with pytest.raises(ValueError, match="refusing non-val manifest"):
         _run(tmp_path, manifest=_manifest(split="test"), read_backend=forbidden)
+    assert not (tmp_path / "out").exists()
+
+
+def test_refuses_test_manifest_without_confirmation_before_reading_manifest_or_weights(
+    tmp_path: Path, capsys
+) -> None:
+    def forbidden(_path):
+        raise AssertionError("manifest images and weights must not be read")
+
+    with pytest.raises(ValueError, match="refusing non-val manifest"):
+        _run(
+            tmp_path,
+            manifest=_manifest(split="test"),
+            manifest_loader=forbidden,
+            read_backend=forbidden,
+        )
+
+    assert not (tmp_path / "out").exists()
+    assert sorted(p.name for p in tmp_path.glob(".out-*")) == []
+    assert compare.TEST_WARNING in capsys.readouterr().err
+
+
+def test_val_manifest_without_confirmation_still_runs_and_records_false(
+    tmp_path: Path, capsys
+) -> None:
+    _run(tmp_path)
+    payload = _json(tmp_path / "out" / "comparison.json")
+
+    assert payload["split"] == "val"
+    assert payload["confirmed_final_test"] is False
+    assert "NOT held-out" in payload["selection_bias"]
+    assert compare.TEST_WARNING not in capsys.readouterr().err
+
+
+def test_confirmation_flag_with_val_manifest_is_rejected(tmp_path: Path) -> None:
+    def forbidden(_path):
+        raise AssertionError("weights must not be read")
+
+    with pytest.raises(ValueError, match="--confirm-final-test"):
+        _run(tmp_path, confirm_final_test=True, read_backend=forbidden)
+    assert not (tmp_path / "out").exists()
+
+
+def test_confirmed_test_manifest_records_confirmation(tmp_path: Path, capsys) -> None:
+    result, _ = _run(
+        tmp_path, manifest=_manifest(split="test"), confirm_final_test=True
+    )
+    payload = _json(tmp_path / "out" / "comparison.json")
+
+    assert payload["split"] == "test"
+    assert payload["confirmed_final_test"] is True
+    assert result["confirmed_final_test"] is True
+    for role in ("baseline", "e0"):
+        metadata = _json(tmp_path / "out" / role / "run_metadata.json")
+        assert metadata["provenance"]["confirmed_final_test"] is True
+    assert "this tool does not verify" in payload["selection_bias"]
+    assert "NOT held-out" not in payload["selection_bias"]
+    assert compare.TEST_WARNING in capsys.readouterr().err
+
+
+def test_preflight_split_disagreeing_with_loader_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="changed between preflight and load"):
+        _run(
+            tmp_path,
+            manifest=_manifest(split="val"),
+            split_reader=lambda _path: "test",
+            confirm_final_test=True,
+        )
+    assert not (tmp_path / "out").exists()
+
+
+def test_loader_reported_test_split_without_confirmation_is_refused(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(ValueError, match="refusing non-val manifest"):
+        _run(
+            tmp_path,
+            manifest=_manifest(split="test"),
+            split_reader=lambda _path: None,
+        )
+    assert not (tmp_path / "out").exists()
+
+
+def test_refuses_unknown_split_manifest(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="refusing non-val manifest"):
+        _run(tmp_path, manifest=_manifest(split="train"))
+    assert not (tmp_path / "out").exists()
+
+
+def test_main_exits_2_for_test_manifest_without_flag(tmp_path: Path, capsys) -> None:
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(_manifest(split="test")), encoding="utf-8")
+
+    code = compare.main([
+        "--baseline-weights", str(tmp_path / "absent-baseline.pt"),
+        "--baseline-sha256", "0" * 64,
+        "--e0-weights", str(tmp_path / "absent-e0.pt"),
+        "--e0-sha256", "0" * 64,
+        "--config", str(tmp_path / "absent-app.json"),
+        "--manifest", str(manifest_path),
+        "--output-dir", str(tmp_path / "out"),
+        "--event-iou-threshold", "0.5",
+    ])
+
+    err = capsys.readouterr().err
+    assert code == 2
+    assert "refusing non-val manifest" in err
+    assert compare.TEST_WARNING in err
+    assert "weights not found" not in err
     assert not (tmp_path / "out").exists()
 
 
