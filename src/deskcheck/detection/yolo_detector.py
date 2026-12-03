@@ -72,7 +72,12 @@ class YoloDetector(ObjectDetector):
             raise ValueError(f"image_size must be positive, got {cfg.image_size}")
 
     def _load_model(self):
-        """Return (model, names_map). Cached after first call."""
+        """Return (model, names_map). Cached after first call.
+
+        Validates the checkpoint's class map BEFORE caching any state, so a
+        validation failure cannot leave self._model set with self._names=None
+        (partial-cache poisoning).
+        """
         if self._model is not None:
             return self._model, self._names
         try:
@@ -83,6 +88,7 @@ class YoloDetector(ObjectDetector):
                 "Run: pip install -e '.[vision]'"
             ) from exc
 
+        # Load into a local first — do NOT cache until validation passes.
         model = YOLO(str(self._config.checkpoint_path))
 
         model_names = getattr(model, "names", None)

@@ -1,0 +1,37 @@
+Epoch selection evidence — E0 baseline
+======================================
+
+Source: Ultralytics EarlyStopping output at end of training.
+
+Verbatim excerpt:
+  "EarlyStopping: Training stopped early as no improvement observed in last
+   20 epochs. Best results observed at epoch 64, best model saved as best.pt."
+
+CSV evidence (results.csv; epoch column is 1-indexed 1–84):
+
+OBSERVED pattern in results.csv (1-indexed epochs 1–84):
+
+  41 of the 84 rows repeat the previous row's val-metric values.
+  The repeated rows occur at exactly the odd epochs 3, 5, 7, ..., 83.
+  The maximum mAP@0.5:0.95 = 0.87789 first appears at epoch 64.
+
+The cause of the odd-epoch repetition pattern is NOT confirmed by
+observation. Possible causes were considered (Ultralytics validation
+scheduling, patience tracking, or logging behavior) but no evidence in
+this package supports any specific explanation.
+
+What IS observed:
+  - First occurrence of max mAP@0.5:0.95 = epoch 64
+  - best.pt corresponds to epoch 64 (per Ultralytics EarlyStopping
+    console message, which was captured in session but not preserved
+    as a log file)
+  - No per-epoch checkpoints were saved (save_period not set), so
+    best.pt weights cannot be independently diffed against epoch 64
+    vs other epochs.
+
+Recommendation for future runs: save_period=1 to retain per-epoch
+checkpoints and eliminate reliance on CSV interpretation.
+
+Duplicates audit (OBSERVED): 41 of 84 rows repeat previous row's val metrics.
+The 41 odd-epoch repeats' cause is not confirmed. See OBSERVED pattern
+section above.

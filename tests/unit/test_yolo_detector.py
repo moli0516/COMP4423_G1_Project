@@ -37,10 +37,10 @@ class _FakeBox:
 
 
 class _FakeResults:
-    def __init__(self, boxes):
+    def __init__(self, boxes, orig_shape=None):
         self.boxes = boxes
         self.names = COCO_NAMES
-        self.orig_shape = (480, 640)
+        self.orig_shape = orig_shape if orig_shape is not None else (480, 640)
 
 
 def _make_frame(w: int = 640, h: int = 480) -> ImageFrame:
@@ -238,6 +238,77 @@ def test_predict_does_not_mutate_input_array(tmp_path: Path) -> None:
         det.predict(frame)
 
     assert np.array_equal(frame.array, original)
+
+
+
+
+def test_predict_passes_bgr_source_to_ultralytics(tmp_path: Path) -> None:
+    """Ultralytics treats ndarray source as BGR. ImageFrame is RGB, so the
+    adapter must reverse channels before predict. Regression guards the
+    canonical contract: given RGB input, ultralytics receives BGR."""
+    det = _make_detector(tmp_path)
+    fake_model = MagicMock()
+    fake_model.names = COCO_NAMES
+
+    captured = {}
+    def _capture_predict(**kwargs):
+        captured["source"] = kwargs.get("source")
+        return [_FakeResults([], orig_shape=(480, 640))]
+    fake_model.predict.side_effect = _capture_predict
+
+    # Asymmetric R/B values so a channel swap is detectable
+    # Use the default _make_frame() dimensions (640x480) so orig_shape matches
+    frame = _make_frame()  # 640x480
+    # Overwrite the array with asymmetric R/B values
+    arr = np.zeros((frame.height, frame.width, 3), dtype=np.uint8)
+    arr[:, :, 0] = 200  # R
+    arr[:, :, 2] = 50   # B
+    frame = ImageFrame(array=arr, width=frame.width, height=frame.height, source_path=None)
+
+    with patch.object(det, "_load_model", return_value=(fake_model, COCO_NAMES)):
+        det.predict(frame)
+
+    source = captured["source"]
+    assert isinstance(source, np.ndarray), \
+        f"expected ndarray source, got {type(source).__name__}"
+    # Source should be BGR: channel 0 = 50 (B), channel 2 = 200 (R)
+    assert int(source[0, 0, 0]) == 50, "channel 0 should be B (originally 50)"
+    assert int(source[0, 0, 2]) == 200, "channel 2 should be R (originally 200)"
+
+
+def test_load_model_does_not_cache_partial_on_validation_failure(tmp_path: Path) -> None:
+    """Self-contained: inject a stub ultralytics module so this test runs
+    even in a dev-only environment without the vision extra installed.
+    If names validation fails, no partial state is cached."""
+    import sys
+    import types
+
+    det = _make_detector(tmp_path)
+
+    broken_model = MagicMock()
+    broken_model.names = {0: "bottle"}  # only 1 class; 5 required missing
+
+    # Build a stub ultralytics module — no dependency on real ultralytics
+    stub = types.ModuleType("ultralytics")
+    stub.YOLO = lambda *args, **kwargs: broken_model
+    stub.__version__ = "stub"
+
+    saved = sys.modules.get("ultralytics")
+    try:
+        sys.modules["ultralytics"] = stub
+        with pytest.raises(ValueError, match="required class"):
+            det._load_model()
+    finally:
+        if saved is not None:
+            sys.modules["ultralytics"] = saved
+        else:
+            sys.modules.pop("ultralytics", None)
+
+    # No partial cache after failure
+    assert det._model is None, "model must not be cached after validation failure"
+    assert det._names is None, "names must remain None after validation failure"
+
+
 
 
 @pytest.mark.parametrize("wrong", [[], [_FakeResults([]), _FakeResults([])]])

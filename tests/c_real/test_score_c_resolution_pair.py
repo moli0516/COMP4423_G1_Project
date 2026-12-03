@@ -74,7 +74,7 @@ def valid_evidence(size):
         "checkpoint_sha256": receipt["best_sha"],
         "epochs_requested": 100,
         "batch_size": 2,
-        "training_manifest_sha256": receipt["data_yaml_sha"],
+        "dataset_yaml_sha256": receipt["data_yaml_sha"],
         "torch_version": strings["torch"],
         "ultralytics_version": strings["ultralytics"],
         "python_version": strings["python"],
