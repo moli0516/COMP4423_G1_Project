@@ -280,12 +280,16 @@ unchanged.
 
 To download the raw file without the wrapper, use the file's direct
 Drive ID via gdown:
-  gdown 1A-SgRWCkNG-AFYWiP_tU5LzOEzHNFtAA -O E0_checkpoint_release.zip
-  gdown 1vxiDjaHUIbznzuLyurZ8Jo7UAvXbqAoR -O formal_dataset_v1.zip
 
 Verified download:
-  - formal_dataset_v1.zip  = 077c466d6472929ec9b38d041658d1e3a4efb540dbaf45e90b3618114b9d66d6
-  - E0_checkpoint_release.zip = a4dfe950046a1ed25becfb9b2bf4044a3d32e07f038c90b4ab5a3243dc000344
+To download the raw file without the wrapper, get the file's direct
+Drive ID from the Share dialog and download via:
+  gdown <file_id> -O <filename>.zip
+
+Because the outer zip is rebuilt whenever inner files change, the outer
+zip SHA is not stable and cannot be recorded here as a fixed value. The
+authoritative verification is by inner file hash (see sha256_manifest.txt
+inside each zip).
 
 The INNER file hashes are authoritative (see sha256_manifest.txt inside
 each zip).
