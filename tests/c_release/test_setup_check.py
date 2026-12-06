@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import socket
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -120,3 +121,11 @@ def test_real_hash_check_is_not_model_execution_and_failure_never_falls_back(tmp
     assert invalid["real_inference"] == "NOT_RUN"
     missing = tmp_path / "missing.json"
     assert setup.check_setup(ROOT, profile="cli", real_config=missing)["status"] == "blocked"
+
+
+@pytest.mark.parametrize("port", ["0", "65536", "-1", "abc"])
+def test_cli_rejects_out_of_range_port_before_any_checks(monkeypatch, port):
+    monkeypatch.setattr(sys, "argv", ["check_c_setup.py", "--port", port])
+    with pytest.raises(SystemExit) as exit_info:
+        setup.main()
+    assert exit_info.value.code == 2
