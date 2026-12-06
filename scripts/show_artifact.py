@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print(f"  dataset:     {d['dataset_yaml']}")
     print(f"  release:     {d['dataset_release']} (seed {d['split_seed']})")
-    print(f"  yaml sha256: {d['training_manifest_sha256']}")
+    print(f"  yaml sha256: {d['dataset_yaml_sha256']}")
     print()
     print(f"  inference:   conf={d['confidence_threshold']} nms_iou={d['nms_iou_threshold']}")
     print(f"  environment: ultralytics {d['ultralytics_version']} / torch {d['torch_version']} / python {d['python_version']}")
