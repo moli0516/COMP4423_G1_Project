@@ -6,6 +6,51 @@ DeskCheck compares two photographs of the same desk and reports which target obj
 
 Place A's released `best.pt` in `artifacts/`. The UI, single-pair CLI and batch runner use A's `YoloDetector` through `ComparisonService.for_real`. The E0 application settings and checkpoint digest are in `configs/app.json`. Follow the [real-model instructions](docs/REAL_MODEL_INTEGRATION.md) for setup, commands and real-photo verification, or the [batch instructions](docs/REAL_BATCH_EVALUATION.md) for evaluation manifests.
 
+Both launchers default to the synthetic demo. `--real` additionally requires `artifacts/best.pt`, exports `DESKCHECK_REAL_CONFIG` as the absolute path of `configs/app.json` for that process only, and asks the setup checker to validate the real config. If the checkpoint is missing or the check fails, it stops instead of falling back to the synthetic demo.
+
+### Start the real model with the launcher
+
+1. Install the UI and vision extras in the project environment:
+   ```bash
+   python -m pip install -e ".[ui,vision]"
+   ```
+2. Put A's released `best.pt` in `artifacts/` (the location used by `configs/app.json`).
+3. Run the setup checker with the real config:
+   ```bash
+   # macOS/Linux
+   ./.venv/bin/python -B scripts/check_c_setup.py --profile ui --real-config configs/app.json
+   ```
+   ```powershell
+   # Windows PowerShell
+   .\.venv\Scripts\python.exe -B scripts/check_c_setup.py --profile ui --real-config configs/app.json
+   ```
+4. Start the launcher in real mode:
+   ```bash
+   # macOS/Linux
+   bash "Start Jerry-C.sh" --real
+   ```
+   ```bat
+   rem Windows Command Prompt
+   "Start Jerry-C.cmd" --real
+   ```
+   ```powershell
+   # Windows PowerShell
+   & ".\Start Jerry-C.cmd" --real
+   ```
+
+Double-clicking `Start Jerry-C.cmd` or running `Start Jerry-C.sh` without `--real` keeps the synthetic demo. The checker's `--real-config` validates config/checkpoint hashes only; it does not run inference. Set `DESKCHECK_PORT` to serve another port (integer 1-65535).
+
+### Manual real-model start (without the launcher)
+
+```bash
+DESKCHECK_REAL_CONFIG="$PWD/configs/app.json" python -m streamlit run app/streamlit_app.py
+```
+
+```powershell
+$env:DESKCHECK_REAL_CONFIG = (Resolve-Path configs/app.json).Path
+python -m streamlit run app/streamlit_app.py
+```
+
 The [Part C report draft](docs/C_INDIVIDUAL_REPORT_DRAFT.md) brings together the verified application results, the resolution experiment and its limitations.
 
 ## Setup
@@ -25,6 +70,20 @@ check. For the tested Windows/Python 3.12 constraints and release procedure, see
 
 ## Run and diagnose
 
+On macOS/Linux, from the repository root:
+
+```bash
+./.venv/bin/python -B scripts/check_c_setup.py --profile ui --port 8503
+./.venv/bin/python -B scripts/run_c_demo.py --output runs/demo-NEW-NAME
+bash "Start Jerry-C.sh"
+```
+
+Then open `http://127.0.0.1:8503`. The launcher checks setup and port availability
+first. Set `DESKCHECK_PORT` to use another port, or add `--real` after placing
+`artifacts/best.pt` to start the local model instead of the synthetic demo. Keep
+its terminal running; Ctrl+C stops the local server. If the port is occupied,
+inspect the existing UI/service; the checker does not terminate it.
+
 On Windows, from the repository root:
 
 ```powershell
@@ -36,7 +95,9 @@ Then double-click `Start Jerry-C.cmd` and open `http://127.0.0.1:8503`.
 The launcher checks setup and port availability first. Keep its window running;
 Ctrl+C stops the local server. A connection error after stopping it requires a
 new launch. If the port is occupied, inspect the existing UI/service; the checker
-does not terminate it. JSON diagnostics are available with `--json`.
+does not terminate it. JSON diagnostics are available with `--json`. For the real
+model, place `artifacts/best.pt` and run `"Start Jerry-C.cmd" --real` from a
+terminal; double-clicking passes no argument and starts the synthetic demo.
 
 Images and the table share pair-local `object-N` correspondence labels; PNGs and
 the table show selected detection confidence. JSON retains original oriented

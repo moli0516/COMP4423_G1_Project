@@ -3,13 +3,16 @@
 The archive contains the DeskCheck application, A's E0 detector, B's pipeline
 and their source tests. The synthetic demo runs with the UI dependencies. For
 real photos, install the vision extra and place A's released `best.pt` under
-`artifacts/` in the extracted directory. Set `DESKCHECK_REAL_CONFIG` to the
-absolute path of `configs/app.json` before starting the UI. The application
-checks the checkpoint hash. [Real-model setup](REAL_MODEL_INTEGRATION.md)
+`artifacts/` in the extracted directory. Start the launcher with `--real`; it
+exports `DESKCHECK_REAL_CONFIG` as the absolute path of `configs/app.json` for
+that process only, requires `artifacts/best.pt`, and validates the checkpoint
+hash before starting the UI. Starting Streamlit manually requires setting
+`DESKCHECK_REAL_CONFIG` yourself. [Real-model setup](REAL_MODEL_INTEGRATION.md)
 
-On macOS/Linux, create a fresh `.venv` and run `bash "Start Jerry-C.sh"`
-from the extracted directory. The launcher checks the environment and starts
-the local UI. [macOS setup and launcher checks](C_RELEASE_MAC_REVIEW_20261118.md)
+On macOS/Linux, create a fresh `.venv` and run `bash "Start Jerry-C.sh"` from the
+extracted directory. The launcher checks the environment and starts the local
+UI. Add `--real` after placing the checkpoint to use A's model. [macOS setup and
+launcher checks](C_RELEASE_MAC_REVIEW_20261118.md)
 
 ## Install a fresh copy
 
@@ -42,12 +45,19 @@ this does not establish that it is a usable checkpoint. Failure never falls back
 
 ## Launch, smoke and recover
 
-Double-click `Start Jerry-C.cmd`; it diagnoses prerequisites/port 8503 before
-starting Streamlit at `http://127.0.0.1:8503`. Keep its console open. Stop with
-Ctrl+C. If connection fails, rerun the checker: a stopped server needs a launch;
-an occupied port needs inspection of the existing service. For a different port,
-run the checker with that port and launch Streamlit manually with matching
-`--server.port`; do not stop an unknown service or change firewall settings.
+Double-click `Start Jerry-C.cmd` on Windows or run `bash "Start Jerry-C.sh"` on
+macOS/Linux; both diagnose prerequisites/port 8503 before starting Streamlit at
+`http://127.0.0.1:8503`. Both also accept `--real` to validate the checkpoint and
+config and start A's E0 model instead of the synthetic demo. Set `DESKCHECK_PORT`
+to use another port (integer 1-65535). Keep the console open. Stop with Ctrl+C. If
+connection fails, rerun the checker: a stopped server needs a launch; an occupied
+port needs inspection of the existing service. The launcher never stops an unknown
+service or changes firewall settings.
+
+```bat
+rem Windows: real model instead of the synthetic demo
+"Start Jerry-C.cmd" --real
+```
 
 ```powershell
 .\.venv\Scripts\python.exe -B scripts/run_c_demo.py --output runs/demo-NEW-NAME

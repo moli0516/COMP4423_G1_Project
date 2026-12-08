@@ -12,7 +12,21 @@ python scripts/check_c_setup.py --profile ui --real-config configs/app.json
 python scripts/predict_real_pair.py --config configs/app.json --before before.jpg --after after.jpg --pair-id desk-pair --output runs/desk-pair
 ```
 
-Select a new output directory for each run. For the UI, set the environment variable to the same configuration, start Streamlit, choose the local YOLO checkpoint, then upload the two photographs. In PowerShell from the project root:
+Select a new output directory for each run. For the UI, the launcher's real mode requires `artifacts/best.pt`, exports `DESKCHECK_REAL_CONFIG` as the absolute path of `configs/app.json` for that process only, and runs the setup checker with `--real-config configs/app.json` before starting Streamlit:
+
+```bash
+# macOS/Linux
+bash "Start Jerry-C.sh" --real
+```
+
+```bat
+rem Windows Command Prompt
+"Start Jerry-C.cmd" --real
+```
+
+Both launchers keep the synthetic demo when `--real` is omitted. If the checkpoint is missing or the setup check fails, the launcher stops instead of falling back to synthetic output. In the UI choose "Run local YOLO checkpoint", then upload the two photographs. Set `DESKCHECK_PORT` to serve another port (integer 1-65535).
+
+If you start Streamlit yourself, set the environment variable to the same configuration first. In PowerShell from the project root:
 
 ```powershell
 $env:DESKCHECK_REAL_CONFIG = (Resolve-Path configs/app.json).Path
